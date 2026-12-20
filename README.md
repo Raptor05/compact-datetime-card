@@ -53,11 +53,24 @@ show_time: true
 | `first_day_of_week` | `auto` \| `monday` \| `sunday` \| `saturday` | `auto` | `auto` follows the HA profile or language |
 | `auto_advance` | boolean | `true` | Switch to time after selecting a day |
 | `hour_to_minute` | boolean | `true` | Switch to minutes after selecting the hour |
+| `icon_action` | `picker` \| `more-info` \| `none` | `more-info` | Action when tapping the left icon |
+| `info_action` | `picker` \| `more-info` \| `none` | `more-info` | Action when tapping the name/value area |
+| `button_action` | `picker` \| `more-info` \| `none` | `picker` | Action when tapping the right button |
 
 If both `show_date` and `show_time` are `false`, all parts supported by the entity are shown.
 
+#### Customizing tap actions
+
+```yaml
+type: custom:compact-datetime-card
+entity: input_datetime.alarm_time
+icon_action: none
+info_action: picker
+button_action: picker
+```
+
 ### Preview
-The card itself loofs like this:
+The card itself looks like this:
 
 ![card](img/compact_datetime_card.png)
 
@@ -67,9 +80,13 @@ Selecting the date and time:
 
 ### Usage
 
-- **Button on the right** opens the picker
-- **Tapping the icon/text** opens the entity's "more info" dialog
+- **Button on the right:** opens the picker by default (configurable via `button_action`)
+- **Tapping the icon/text:** opens the entity's "More info" dialog by default (configurable via `icon_action` and `info_action`)
 - In the picker: the tabs at the top switch between date and time, ⌨ at the bottom left switches to keyboard input, **OK** saves
+
+### Layout
+
+Supports Home Assistant **Sections** and **Masonry** views (`getGridOptions`: default 6 columns × 1 row, minimum 3 columns × 1 row).
 
 ### Actions used
 

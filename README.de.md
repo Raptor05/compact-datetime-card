@@ -53,8 +53,21 @@ show_time: true
 | `first_day_of_week` | `auto` \| `monday` \| `sunday` \| `saturday` | `auto` | `auto` folgt dem HA-Profil bzw. der Sprache |
 | `auto_advance` | boolean | `true` | Nach Auswahl eines Tages zur Uhrzeit wechseln |
 | `hour_to_minute` | boolean | `true` | Nach Auswahl der Stunde zu den Minuten wechseln |
+| `icon_action` | `picker` \| `more-info` \| `none` | `more-info` | Aktion beim Tippen auf das Icon links |
+| `info_action` | `picker` \| `more-info` \| `none` | `more-info` | Aktion beim Tippen auf Name/Wert |
+| `button_action` | `picker` \| `more-info` \| `none` | `picker` | Aktion beim Tippen auf den Button rechts |
 
 Sind `show_date` und `show_time` beide `false`, werden alle Teile angezeigt, die die Entität unterstützt.
+
+#### Tipp-Aktionen anpassen
+
+```yaml
+type: custom:compact-datetime-card
+entity: input_datetime.wecker
+icon_action: none
+info_action: picker
+button_action: picker
+```
 
 ### Vorschau
 Die Karte selbst:
@@ -67,9 +80,13 @@ Auswahl von Datum und Uhrzeit:
 
 ### Bedienung
 
-- **Button rechts** öffnet den Picker
-- **Tippen auf Icon/Text** öffnet den „Mehr-Info“-Dialog der Entität
+- **Button rechts:** öffnet standardmäßig den Picker (konfigurierbar über `button_action`)
+- **Tippen auf Icon/Text:** öffnet standardmäßig den „Mehr-Info“-Dialog der Entität (konfigurierbar über `icon_action` und `info_action`)
 - Im Picker: Tabs oben wechseln zwischen Datum und Uhrzeit, ⌨ unten links schaltet zur Tastatureingabe, **OK** speichert
+
+### Layout
+
+Unterstützt die **Abschnitte (Sections)**- und **Masonry**-Ansicht von Home Assistant (`getGridOptions`: Standard 6 Spalten × 1 Zeile, mindestens 3 Spalten × 1 Zeile).
 
 ### Verwendete Aktionen
 
