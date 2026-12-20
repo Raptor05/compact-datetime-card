@@ -7,6 +7,7 @@
  */
 const CDT_VERSION = "1.0.0";
 const CDT_DOMAINS = ["time", "date", "datetime", "input_datetime"];
+const CDT_TAP_ACTIONS = ["picker", "more-info", "none"];
 
 /* ------------------------------------------------------------------ */
 /* i18n                                                                */
@@ -20,6 +21,7 @@ const CDT_I18N = {
     next: "Nächster Monat", keyboard: "Tastatureingabe", dial: "Ziffernblatt",
     hour: "Stunde", minute: "Minute", choose_year: "Jahr auswählen",
     error: "Wert konnte nicht gesetzt werden", no_entity: "Bitte eine Entität auswählen",
+    more_info: "Mehr-Info",
   },
   en: {
     date: "Date", time: "Time", cancel: "Cancel", ok: "OK",
@@ -29,6 +31,7 @@ const CDT_I18N = {
     next: "Next month", keyboard: "Keyboard input", dial: "Clock dial",
     hour: "Hour", minute: "Minute", choose_year: "Choose year",
     error: "Could not set value", no_entity: "Please select an entity",
+    more_info: "More info",
   },
 };
 
@@ -42,6 +45,10 @@ const CDT_EDITOR_LABELS = {
     auto_advance: "Nach Datumswahl zur Uhrzeit wechseln",
     hour_to_minute: "Nach Stundenwahl zu Minuten wechseln",
     appearance: "Darstellung & Eingabe",
+    actions: "Tipp-Aktionen",
+    icon_action: "Aktion: Icon (links)",
+    info_action: "Aktion: Text / Wert",
+    button_action: "Aktion: Button (rechts)",
   },
   en: {
     entity: "Entity", name: "Name", icon: "Icon",
@@ -52,6 +59,10 @@ const CDT_EDITOR_LABELS = {
     auto_advance: "Switch to time after picking a date",
     hour_to_minute: "Switch to minutes after picking the hour",
     appearance: "Appearance & input",
+    actions: "Tap actions",
+    icon_action: "Action: Icon (left)",
+    info_action: "Action: Text / value",
+    button_action: "Action: Button (right)",
   },
 };
 
@@ -89,6 +100,10 @@ const esc = (s) =>
 
 function cdtDomain(entityId) {
   return (entityId || "").split(".")[0];
+}
+
+function cdtResolveAction(val, fallback) {
+  return CDT_TAP_ACTIONS.includes(val) ? val : fallback;
 }
 
 /** Which parts does an entity support? */
@@ -767,6 +782,22 @@ class CompactDateTimeCard extends HTMLElement {
             { name: "hour_to_minute", selector: { boolean: {} } },
           ],
         },
+        {
+          type: "expandable", name: "actions", icon: "mdi:gesture-tap", flatten: true,
+          schema: ["icon_action", "info_action", "button_action"].map((name) => ({
+            name,
+            selector: {
+              select: {
+                mode: "dropdown",
+                options: [
+                  { value: "picker", label: "Custom Picker" },
+                  { value: "more-info", label: "More Info (Home Assistant)" },
+                  { value: "none", label: "None / Keine Aktion" },
+                ],
+              },
+            },
+          })),
+        },
       ],
       computeLabel: (s, hass) => {
         const l = CDT_EDITOR_LABELS[cdtShortLang(hass)];
@@ -775,6 +806,10 @@ class CompactDateTimeCard extends HTMLElement {
       assertConfig: (config) => {
         if (config.entity && !CDT_DOMAINS.includes(cdtDomain(config.entity)))
           throw new Error(`Unsupported entity domain: ${config.entity}`);
+        for (const key of ["icon_action", "info_action", "button_action"]) {
+          if (config[key] !== undefined && !CDT_TAP_ACTIONS.includes(config[key]))
+            throw new Error(`Unsupported ${key}: ${config[key]}`);
+        }
       },
     };
   }
@@ -792,6 +827,7 @@ class CompactDateTimeCard extends HTMLElement {
       show_date: true, show_time: true, show_name: true, show_icon: true,
       date_style: "medium", hour_format: "auto", minute_step: "1",
       first_day_of_week: "auto", auto_advance: true, hour_to_minute: true,
+      icon_action: "more-info", info_action: "more-info", button_action: "picker",
       ...config,
     };
     this._lastState = undefined;
@@ -850,16 +886,22 @@ class CompactDateTimeCard extends HTMLElement {
     const name = cfg.name || so?.attributes?.friendly_name || cfg.entity || "";
     const { d: fd, t: ft } = so ? this._flags(so) : { d: true, t: true };
     const btnIcon = fd ? "calendar" : "clock";
+    const iconAct = cdtResolveAction(cfg.icon_action, "more-info");
+    const infoAct = cdtResolveAction(cfg.info_action, "more-info");
+    const btnAct = cdtResolveAction(cfg.button_action, "picker");
+    const canPicker = Boolean(so && !unavailable);
+    const btnDisabled = (btnAct === "picker" && !canPicker) || (btnAct === "more-info" && !cfg.entity);
+    const btnLabel = btnAct === "picker" ? t("edit") : btnAct === "more-info" ? t("more_info") : "";
 
     this.shadowRoot.innerHTML = `<style>${CompactDateTimeCard.styles}</style>
       <ha-card class="${unavailable ? "unavailable" : ""}">
         <div class="row">
-          ${cfg.show_icon !== false ? `<div class="icon" data-act="more-info"></div>` : ""}
-          <div class="info" data-act="more-info">
+          ${cfg.show_icon !== false ? `<div class="icon" data-act="${iconAct}"></div>` : ""}
+          <div class="info" data-act="${infoAct}">
             ${cfg.show_name !== false ? `<div class="name">${esc(name)}</div>` : ""}
             <div class="value ${cfg.show_name === false ? "solo" : ""}">${esc(valueText)}</div>
           </div>
-          <button class="edit" data-act="open" title="${t("edit")}" aria-label="${t("edit")}" ${!so || unavailable ? "disabled" : ""}>${cdtSvg(btnIcon)}</button>
+          <button class="edit" data-act="${btnAct}"${btnLabel ? ` title="${esc(btnLabel)}" aria-label="${esc(btnLabel)}"` : ' aria-disabled="true" tabindex="-1"'}${btnDisabled ? " disabled" : ""}>${cdtSvg(btnIcon)}</button>
         </div>
       </ha-card>`;
 
@@ -879,18 +921,20 @@ class CompactDateTimeCard extends HTMLElement {
   _onClick(e) {
     const el = e.composedPath().find((n) => n instanceof Element && n.dataset?.act);
     if (!el) return;
-    if (el.dataset.act === "more-info") {
-      if (!this._config.entity) return;
+    const act = el.dataset.act;
+    if (act === "more-info") {
+      if (!this._config?.entity) return;
       this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: this._config.entity }, bubbles: true, composed: true }));
-    } else if (el.dataset.act === "open") {
+    } else if (act === "picker") {
       this._openPicker();
     }
   }
 
   async _openPicker() {
     const hass = this._hass, cfg = this._config;
+    if (!hass || !cfg?.entity) return;
     const so = hass.states[cfg.entity];
-    if (!so) return;
+    if (!so || so.state === "unavailable") return;
     const { caps, d, t } = this._flags(so);
     const now = cdtNow(hass);
     const cur = cdtParse(so, hass) || {};
@@ -943,6 +987,8 @@ ha-card.unavailable .value { color: var(--secondary-text-color); font-weight: 40
 }
 .edit:active { transform: scale(.92); }
 .edit:disabled { opacity: .35; cursor: default; }
+.icon[data-act="none"], .info[data-act="none"], .edit[data-act="none"] { cursor: default; }
+.edit[data-act="none"]:active { transform: none; }
 .edit svg { width: 20px; height: 20px; fill: currentColor; }
 `;
   }
